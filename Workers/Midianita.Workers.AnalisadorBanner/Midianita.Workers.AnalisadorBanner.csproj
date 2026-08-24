@@ -27,6 +27,7 @@
     <PackageReference Include="AWSSDK.S3" Version="3.7.303.17" />
     <PackageReference Include="AWSSDK.DynamoDBv2" Version="3.7.302.16" />
     <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="3.7.100.4" />
+    <PackageReference Include="AWSSDK.SimpleSystemsManagement" Version="3.7.400.20" />
 
     <!-- Microsoft Extensions for DI / Logging -->
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />

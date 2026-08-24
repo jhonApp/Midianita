@@ -13,6 +13,12 @@ namespace Midianita.Infrastructure.IaC
 {
     public class MidianitaInfrastructureIaCStack : Stack
     {
+        // Caminho do SecureString com a chave do OpenRouter. Aponta pro namespace
+        // /Bezalel/dev/ porque foi pra la que os parametros deste ambiente foram
+        // consolidados -- nao existe mais nenhum /Midianita/* no Parameter Store.
+        // So o CAMINHO viaja como env var; o VALOR e lido em runtime pela Lambda.
+        private const string OpenRouterSsmParameterPath = "/Bezalel/dev/OPEN_ROUTER";
+
         internal MidianitaInfrastructureIaCStack(Construct scope, string id, IStackProps props = null) : base(scope, id, props)
         {
             // 1. DynamoDB: Midianita_Dev_Designs
@@ -212,10 +218,26 @@ namespace Midianita.Infrastructure.IaC
             processadorLambda.AddEnvironment("FAL_KEY", falApiKey);
             
             // --------------------------------------------------------------------------------------
-            // NOVO: Leitura segura da chave Anthropic (Claude) do SSM Parameter Store
+            // Chave do provider de visao: lida em RUNTIME pela propria Lambda, nunca aqui.
+            //
+            // A versao anterior resolvia /Midianita/Anthropic_Key com
+            // StringParameter.ValueForStringParameter e passava o VALOR pra
+            // AddEnvironment("ANTHROPIC_KEY", ...). ValueForStringParameter resolve em SYNTH
+            // time: o segredo saia do Parameter Store e era assado em texto puro na
+            // configuracao da Lambda, legivel por qualquer um com
+            // lambda:GetFunctionConfiguration.
+            //
+            // Agora so o CAMINHO do parametro viaja como env var. OpenRouterVisionService le o
+            // SecureString com WithDecryption em runtime e cacheia por cold start.
             // --------------------------------------------------------------------------------------
-            var anthropicKey = StringParameter.ValueForStringParameter(this, "/Midianita/Anthropic_Key");
-            analisadorLambda.AddEnvironment("ANTHROPIC_KEY", anthropicKey);
+            analisadorLambda.AddEnvironment("OPENROUTER_SSM_PARAM", OpenRouterSsmParameterPath);
+
+            var openRouterParameter = StringParameter.FromSecureStringParameterAttributes(
+                this,
+                "OpenRouterKeyParam",
+                new SecureStringParameterAttributes { ParameterName = OpenRouterSsmParameterPath });
+
+            openRouterParameter.GrantRead(analisadorLambda);
 
             // AnalisadorBanner: default batching is fine (lightweight analysis)
             analisadorLambda.AddEventSource(new SqsEventSource(auditQueue));

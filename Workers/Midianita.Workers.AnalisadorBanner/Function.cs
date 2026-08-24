@@ -5,6 +5,7 @@ using Amazon.S3;
 using Microsoft.Extensions.DependencyInjection;
 using Midianita.Workers.AnalisadorBanner.Services;
 using System.Text.Json;
+using Amazon.SimpleSystemsManagement;
 
 [assembly: LambdaSerializer(typeof(Amazon.Lambda.Serialization.SystemTextJson.DefaultLambdaJsonSerializer))]
 
@@ -25,19 +26,21 @@ public class Function
 
         services.AddSingleton<IAmazonS3, AmazonS3Client>();
         services.AddSingleton<IAmazonDynamoDB, AmazonDynamoDBClient>();
+        services.AddSingleton<IAmazonSimpleSystemsManagement, AmazonSimpleSystemsManagementClient>();
         services.AddSingleton<ITelemetryService, CloudWatchTelemetryService>();
         services.AddSingleton<ISafetyService, LocalSafetyService>();
 
-        services.AddHttpClient("Anthropic", client => {
+        services.AddHttpClient("OpenRouter", client => {
             client.Timeout = TimeSpan.FromSeconds(60); 
         });
 
         services.AddTransient<IImageStorageService, S3ImageService>();
         services.AddTransient<IBannerRepository, DynamoDbBannerRepository>();
         services.AddTransient<IVisionApiService>(provider =>
-            new AnthropicVisionService(
-                provider.GetRequiredService<IHttpClientFactory>().CreateClient("Anthropic"),
-                provider.GetRequiredService<ITelemetryService>()));
+            new OpenRouterVisionService(
+                provider.GetRequiredService<IHttpClientFactory>().CreateClient("OpenRouter"),
+                provider.GetRequiredService<ITelemetryService>(),
+                provider.GetRequiredService<IAmazonSimpleSystemsManagement>()));
 
         var provider = services.BuildServiceProvider();
         _imageStorageService = provider.GetRequiredService<IImageStorageService>();
